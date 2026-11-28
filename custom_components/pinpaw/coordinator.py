@@ -8,13 +8,16 @@ Location data arrives two ways:
 
 from __future__ import annotations
 
+import asyncio
 import logging
+from datetime import datetime
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import PinPawApiError, PinPawAuthError, PinPawClient
 from .const import (
@@ -26,6 +29,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_USE_WEBSOCKET,
     DOMAIN,
+    INSIGHTS_INTERVAL,
 )
 from .websocket import PinPawWebSocket
 
@@ -57,6 +61,11 @@ class PinPawCoordinator(DataUpdateCoordinator[dict[int, dict[str, Any]]]):
         self.entry = entry
         self.client = client
         self._ws: PinPawWebSocket | None = None
+        # Activity, energy and behaviour alerts per pet, fetched on a slower
+        # cadence than the pet list and re-attached on every poll.
+        self._insights: dict[int, dict[str, Any]] = {}
+        self._insights_fetched_at: datetime | None = None
+        self._insights_day: str | None = None
 
         if entry.data.get(CONF_USE_WEBSOCKET, DEFAULT_USE_WEBSOCKET):
             self._ws = PinPawWebSocket(
@@ -76,7 +85,70 @@ class PinPawCoordinator(DataUpdateCoordinator[dict[int, dict[str, Any]]]):
 
         indexed = {pet["id"]: pet for pet in pets if "id" in pet}
         await self._merge_device_states(indexed)
+        await self._merge_insights(indexed)
         return indexed
+
+    async def _merge_insights(self, pets: dict[int, dict[str, Any]]) -> None:
+        """Attach today's activity, energy and open behaviour alerts.
+
+        These change over minutes, not seconds, and cost three requests per pet,
+        so they are refreshed every ``INSIGHTS_INTERVAL`` (and straight away when
+        the day rolls over) while the cached copy is attached on every poll.
+        Each request fails on its own: a missing piece leaves its sensors on the
+        previous value rather than failing the whole update.
+        """
+        now = dt_util.now()
+        today = now.date().isoformat()
+        due = (
+            self._insights_fetched_at is None
+            or self._insights_day != today
+            or now - self._insights_fetched_at >= INSIGHTS_INTERVAL
+            or any(pet_id not in self._insights for pet_id in pets)
+        )
+        if due:
+            results = await asyncio.gather(
+                *(self._fetch_insights(pet_id, today) for pet_id in pets)
+            )
+            self._insights = dict(zip(pets, results, strict=True))
+            self._insights_fetched_at = now
+            self._insights_day = today
+
+        for pet_id, pet in pets.items():
+            pet.update(self._insights.get(pet_id, {}))
+
+    async def _fetch_insights(self, pet_id: int, today: str) -> dict[str, Any]:
+        previous = self._insights.get(pet_id, {}) if self._insights_day == today else {}
+        activity, energy, alerts = await asyncio.gather(
+            self.client.async_get_daily_activity(pet_id, today),
+            self.client.async_get_energy(pet_id),
+            self.client.async_get_open_behavior_alerts(pet_id),
+            return_exceptions=True,
+        )
+        insights: dict[str, Any] = {}
+        for key, value in (
+            ("activityToday", activity),
+            ("energy", energy),
+            ("behaviorAlerts", alerts),
+        ):
+            if isinstance(value, Exception):
+                _LOGGER.debug(
+                    "Could not fetch PinPaw %s for pet %s: %s", key, pet_id, value
+                )
+                if key in previous:
+                    insights[key] = previous[key]
+                continue
+            if isinstance(value, BaseException):
+                raise value
+            if key == "activityToday":
+                # Exactly one day was asked for. The backend leaves out days
+                # with nothing recorded, which for today means nothing yet.
+                value = (
+                    value[0]
+                    if isinstance(value, list) and value
+                    else {"activeMinutes": 0, "inactiveMinutes": 0, "sleepMinutes": 0}
+                )
+            insights[key] = value
+        return insights
 
     async def _merge_device_states(self, pets: dict[int, dict[str, Any]]) -> None:
         """Attach the LED/sound heartbeat snapshot under ``deviceState``.

@@ -1,4 +1,5 @@
-"""Binary sensors for PinPaw pets: online, charging, battery low, lost, blocked."""
+"""Binary sensors for PinPaw pets: online, charging, battery low, lost, blocked,
+behaviour change."""
 
 from __future__ import annotations
 
@@ -25,6 +26,22 @@ class PinPawBinaryDescription(BinarySensorEntityDescription):
 
     # Receives (pet, latestPosition) and returns the on/off state.
     is_on: Callable[[dict[str, Any], dict[str, Any]], bool | None]
+    # Optional extra state attributes, from the pet payload.
+    attributes: Callable[[dict[str, Any]], dict[str, Any] | None] | None = None
+
+
+def _behavior_attributes(pet: dict[str, Any]) -> dict[str, Any] | None:
+    """Count and the most severe open alert (the backend sorts by severity)."""
+    alerts = pet.get("behaviorAlerts")
+    if not isinstance(alerts, list):
+        return None
+    top = alerts[0] if alerts else {}
+    return {
+        "open_alerts": len(alerts),
+        "severity": (top.get("severity") or "").lower() or None,
+        "rule": (top.get("rule") or "").lower() or None,
+        "since": top.get("firstDetectedAt"),
+    }
 
 
 SENSORS: tuple[PinPawBinaryDescription, ...] = (
@@ -66,6 +83,18 @@ SENSORS: tuple[PinPawBinaryDescription, ...] = (
             and pos["batteryLevel"] < LOW_BATTERY_THRESHOLD
         ),
     ),
+    PinPawBinaryDescription(
+        key="behavior_change",
+        translation_key="behavior_change",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        # Unknown until the first fetch; an empty list is a plain "no change".
+        is_on=lambda pet, pos: (
+            len(pet["behaviorAlerts"]) > 0
+            if isinstance(pet.get("behaviorAlerts"), list)
+            else None
+        ),
+        attributes=_behavior_attributes,
+    ),
 )
 
 
@@ -97,3 +126,9 @@ class PinPawBinarySensor(PinPawEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         return self.entity_description.is_on(self.pet, self.position)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self.entity_description.attributes is None:
+            return None
+        return self.entity_description.attributes(self.pet)

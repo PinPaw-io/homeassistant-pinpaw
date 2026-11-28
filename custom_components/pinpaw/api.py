@@ -111,6 +111,35 @@ class PinPawClient:
             "PUT", f"/api/pets/{pet_id}/walk-active", json={"enabled": enabled}
         )
 
+    async def async_get_daily_activity(
+        self, pet_id: int, day: str
+    ) -> list[dict[str, Any]]:
+        """Return the activity split for ``day`` (ISO date) as a one-element list.
+
+        Each row carries ``activeMinutes``, ``inactiveMinutes``, ``sleepMinutes``,
+        ``offCollarMinutes``. Days with nothing recorded are left out.
+        """
+        return await self._request(
+            "GET",
+            f"/api/pets/{pet_id}/activity/daily",
+            params={"from": day, "to": day},
+        )
+
+    async def async_get_energy(self, pet_id: int) -> dict[str, Any]:
+        """Return today's energy estimate (kcal burned, eaten and planned)."""
+        return await self._request("GET", f"/api/pets/{pet_id}/activity/energy")
+
+    async def async_get_open_behavior_alerts(self, pet_id: int) -> list[dict[str, Any]]:
+        """Return the behaviour change alerts that are still open.
+
+        The list is empty when the backend has behaviour alerts switched off.
+        """
+        return await self._request(
+            "GET",
+            f"/api/pets/{pet_id}/behavior-alerts",
+            params={"status": "OPEN"},
+        )
+
     async def async_send_command(self, pet_id: int, command: str) -> None:
         """Send a device command without waiting for the tracker to acknowledge it.
 
