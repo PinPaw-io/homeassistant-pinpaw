@@ -27,6 +27,11 @@ Custom integration (HACS) for the [PinPaw](https://pinpaw.io) GPS pet tracker.
 | Sleeping mode | `button` | `SAVING_TRACKING` command |
 | Light | `switch` | `LED_SWITCH_ON/OFF` command, state from `/api/device-states/my-pets` |
 | Sound | `switch` | `SOUND_SWITCH_ON/OFF` command, state from `/api/device-states/my-pets` |
+| Last GPS fix | `sensor` (timestamp, diagnostic) | `latestPosition.lastFixTime` |
+| Active time / Calm movement / Sleep time today | `sensor` (min) | `GET /api/pets/{id}/activity/daily` |
+| Calories burned / eaten today | `sensor` (kcal) | `GET /api/pets/{id}/activity/energy` |
+| Behaviour change | `binary_sensor` (problem) | `GET /api/pets/{id}/behavior-alerts?status=OPEN` |
+| Collar wear | `sensor` (enum: all day / daytime / walks only, diagnostic) | `collarWear` |
 
 Geofencing is intentionally **not** implemented here: exposing the pet as a
 `device_tracker` lets Home Assistant's native Zones + automations handle it.
@@ -46,6 +51,25 @@ trip detection left for car mode to suppress.
 **Sleeping mode** is a button, not a switch, because it is one-way: waking a
 sleeping tracker happens over Bluetooth with the phone next to it and cannot be
 done through the API. The `Tracking mode` sensor shows when a device is asleep.
+
+### Activity, calories and behaviour
+
+**Activity today** splits the time the collar was worn into activity, calm
+movement and sleep minutes, the same numbers as the daily report in the app. How much of the day counts depends on the pet's *collar wear* setting
+(all day, daytime, walks only), which is shown as a diagnostic sensor and is
+changed in the app.
+
+**Calories** are the app's estimate of what the pet burned today and what it
+ate from the meals ticked off in the app.
+
+**Behaviour change** turns on while the app has an open behaviour change alert
+for the pet, for example noticeably less sleep or activity than its usual
+baseline. Its attributes carry the number of open alerts and the severity and
+rule of the most serious one. It stays off when the account has no alerts.
+
+These three are fetched every 10 minutes rather than on every poll, because
+they move slowly and cost three requests per pet. A failed fetch keeps the
+previous value.
 
 **Light and sound** are only created for trackers whose protocol advertises
 them (`availableCommands`). Their state comes from the tracker's last
@@ -116,12 +140,12 @@ custom_components/pinpaw/
 ├── api.py               # async REST client (Bearer PAT)
 ├── config_flow.py       # token + server URL setup
 ├── const.py             # domain, defaults, thresholds
-├── coordinator.py       # polls /api/pets (+ /api/device-states), merges push
+├── coordinator.py       # polls /api/pets (+ device states, activity, energy, alerts), merges push
 ├── websocket.py         # optional real-time push listener
 ├── entity.py            # shared base entity + device info
 ├── device_tracker.py    # GPS location
-├── sensor.py            # battery %, tracking mode
-├── binary_sensor.py     # online / charging / battery low / lost / blocked
+├── sensor.py            # battery, tracking mode, GPS fix, activity, calories, collar wear
+├── binary_sensor.py     # online / charging / battery low / lost / blocked / behaviour change
 ├── number.py            # reporting interval control
 ├── switch.py            # car mode, walk recording, live tracking, light, sound
 ├── select.py            # walk recording mode (automatic / manual)

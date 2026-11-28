@@ -48,6 +48,32 @@
           "saving": "Sleeping",
           "daily": "Daily"
         }
+      },
+      "last_fix": {
+        "name": "Last GPS fix"
+      },
+      "active_time_today": {
+        "name": "Active time today"
+      },
+      "calm_time_today": {
+        "name": "Calm movement today"
+      },
+      "sleep_time_today": {
+        "name": "Sleep time today"
+      },
+      "calories_burned_today": {
+        "name": "Calories burned today"
+      },
+      "calories_eaten_today": {
+        "name": "Calories eaten today"
+      },
+      "collar_wear": {
+        "name": "Collar wear",
+        "state": {
+          "all_day": "All day",
+          "daytime": "Daytime",
+          "walks_only": "Walks only"
+        }
       }
     },
     "binary_sensor": {
@@ -65,6 +91,9 @@
       },
       "device_disabled": {
         "name": "Tracker blocked"
+      },
+      "behavior_change": {
+        "name": "Behaviour change"
       }
     },
     "number": {

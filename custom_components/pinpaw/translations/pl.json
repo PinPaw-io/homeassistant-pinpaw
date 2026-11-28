@@ -48,6 +48,32 @@
           "saving": "Uśpienie",
           "daily": "Codzienny"
         }
+      },
+      "last_fix": {
+        "name": "Ostatni fix GPS"
+      },
+      "active_time_today": {
+        "name": "Aktywność dzisiaj"
+      },
+      "calm_time_today": {
+        "name": "Spokojny ruch dzisiaj"
+      },
+      "sleep_time_today": {
+        "name": "Sen dzisiaj"
+      },
+      "calories_burned_today": {
+        "name": "Spalone kalorie dzisiaj"
+      },
+      "calories_eaten_today": {
+        "name": "Zjedzone kalorie dzisiaj"
+      },
+      "collar_wear": {
+        "name": "Noszenie obroży",
+        "state": {
+          "all_day": "Cały dzień",
+          "daytime": "W dzień",
+          "walks_only": "Tylko na spacery"
+        }
       }
     },
     "binary_sensor": {
@@ -65,6 +91,9 @@
       },
       "device_disabled": {
         "name": "Lokalizator zablokowany"
+      },
+      "behavior_change": {
+        "name": "Zmiana zachowania"
       }
     },
     "number": {

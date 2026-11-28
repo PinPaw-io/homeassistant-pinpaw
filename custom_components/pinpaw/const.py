@@ -22,6 +22,10 @@ DEFAULT_BASE_URL = "https://api.pinpaw.io"
 # How often the coordinator polls the backend for fresh pet state.
 DEFAULT_SCAN_INTERVAL = timedelta(seconds=30)
 
+# How often today's activity, energy and behaviour alerts are re-fetched. They
+# cost three requests per pet and move slowly, so they skip most polls.
+INSIGHTS_INTERVAL = timedelta(minutes=10)
+
 # Battery level (%) below which the "battery low" binary sensor turns on.
 LOW_BATTERY_THRESHOLD = 20
 
@@ -34,6 +38,9 @@ TRACKING_MODES = [TRACKING_MODE_LIVE, TRACKING_MODE_SLEEPING, TRACKING_MODE_DAIL
 # Walk recording modes reported by the backend in ``walkRecordingMode``.
 WALK_MODE_AUTO = "AUTO"
 WALK_MODE_MANUAL = "MANUAL"
+
+# How the pet wears the collar, reported in ``collarWear``.
+COLLAR_WEAR_MODES = ["ALL_DAY", "DAYTIME", "WALKS_ONLY"]
 
 # Device command types. Only the ones this integration sends are listed.
 CMD_LIVE_TRACKING = "LIVE_TRACKING"

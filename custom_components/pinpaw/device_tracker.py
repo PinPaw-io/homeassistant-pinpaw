@@ -47,11 +47,6 @@ class PinPawDeviceTracker(PinPawEntity, TrackerEntity):
         return self.position.get("longitude")
 
     @property
-    def battery_level(self) -> int | None:
-        level = self.position.get("batteryLevel")
-        return int(level) if level is not None else None
-
-    @property
     def extra_state_attributes(self) -> dict[str, object]:
         pos = self.position
         return {
